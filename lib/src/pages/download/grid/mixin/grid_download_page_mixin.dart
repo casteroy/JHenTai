@@ -195,7 +195,8 @@ mixin GridBasePage on StatelessWidget implements Scroll2TopPageMixin {
       galleryImage: image,
       fit: BoxFit.cover,
       borderRadius: BorderRadius.circular(8),
-      maxBytes: 512 * 1024,
+      cacheWidth: 400,
+      clearMemoryCacheWhenDispose: true,
     );
   }
 
@@ -205,7 +206,8 @@ mixin GridBasePage on StatelessWidget implements Scroll2TopPageMixin {
       fit: BoxFit.cover,
       forceFadeIn: true,
       borderRadius: BorderRadius.circular(12),
-      maxBytes: 512 * 1024,
+      cacheWidth: 400,
+      clearMemoryCacheWhenDispose: true,
     );
   }
 }
