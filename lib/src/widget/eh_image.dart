@@ -47,8 +47,7 @@ class _EHImageDiag {
       log.debug(
         'EHDIAG tick: builds=$builds fileLoads=$fileLoads netLoads=$netLoads '
         'cacheCount=${cache.currentSize} cacheBytes=${cache.currentSizeBytes} '
-        'liveCount=${cache.liveImageCount} liveBytes=${cache.liveSizeBytes} '
-        'pendingBytes=${cache.pendingImagesSize} '
+        'liveCount=${cache.liveImageCount} '
         'maxCount=${cache.maximumSize} maxBytes=${cache.maximumSizeBytes}',
       );
       builds = 0;
