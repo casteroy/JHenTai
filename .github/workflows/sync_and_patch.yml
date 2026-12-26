@@ -37,22 +37,40 @@ jobs:
             git merge upstream/master --no-edit
           fi
 
-      - name: Patch maxBytes 512KB (idempotent)
+      - name: Patch cover decode size (idempotent)
         run: |
           python3 - <<'EOF'
           import sys, pathlib
           p = pathlib.Path('lib/src/pages/download/grid/mixin/grid_download_page_mixin.dart')
           t = p.read_text(encoding='utf-8')
-          old = 'maxBytes: 2 * 1024 * 1024'
-          new = 'maxBytes: 512 * 1024'
-          n_old, n_new = t.count(old), t.count(new)
-          if n_old == 2:
-              p.write_text(t.replace(old, new), encoding='utf-8')
-              print('patched: 2 occurrences')
-          elif n_old == 0 and n_new == 2:
-              print('already patched')
+          n_v3 = t.count('cacheWidth: 400')
+          n_v2 = t.count('maxBytes: 512 * 1024')
+          n_v1 = t.count('maxBytes: 2 * 1024 * 1024')
+          # v1/v2 -> v3: replace whole call-site blocks (handles upstream returning to stock)
+          v1_new = '''cacheWidth: 400,
+      clearMemoryCacheWhenDispose: true,'''
+          v2_new = '''cacheWidth: 400,
+      clearMemoryCacheWhenDispose: true,'''
+          if n_v1 == 2:
+              t = t.replace('maxBytes: 2 * 1024 * 1024', v1_new)
+              p.write_text(t, encoding='utf-8')
+              print('patched from v1 (2MB): 2 occurrences')
+          elif n_v2 == 2 and n_v3 == 0:
+              t = t.replace('maxBytes: 512 * 1024', v2_new)
+              p.write_text(t, encoding='utf-8')
+              print('patched from v2 (512KB): 2 occurrences')
+          elif n_v2 == 0 and n_v3 == 2:
+              print('already patched (v3 cacheWidth)')
+          elif n_v2 > 0 and n_v3 > 0:
+              print('MIXED state old=%d new=%d - manual review needed' % (n_v2, n_v3))
+              sys.exit(1)
           else:
-              print(f'UNEXPECTED old={n_old} new={n_new} - upstream changed code, manual review needed')
+              print('UNEXPECTED v1=%d v2=%d v3=%d - upstream changed code, manual review needed' % (n_v1, n_v2, n_v3))
+              sys.exit(1)
+          # also ensure clearMemoryCacheWhenDispose present in both call sites
+          n_clear = t.count('clearMemoryCacheWhenDispose: true')
+          if n_clear != 2:
+              print('UNEXPECTED clearMemoryCacheWhenDispose count=%d (expect 2) - manual review needed' % n_clear)
               sys.exit(1)
           EOF
 
