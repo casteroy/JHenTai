@@ -1,0 +1,120 @@
+name: Sync Upstream & Patch
+
+on:
+  schedule:
+    - cron: '0 2 * * *' # UTC 2:00 = Beijing 10:00 daily
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream https://github.com/jiangtian616/JHenTai.git
+          git fetch upstream master
+
+      - name: Merge upstream master
+        run: |
+          N=$(git rev-list --count HEAD..upstream/master)
+          echo "new upstream commits: $N"
+          if [ "$N" -gt 0 ]; then
+            git merge upstream/master --no-edit
+          fi
+
+      - name: Patch maxBytes 512KB (idempotent)
+        run: |
+          python3 - <<'EOF'
+          import sys, pathlib
+          p = pathlib.Path('lib/src/pages/download/grid/mixin/grid_download_page_mixin.dart')
+          t = p.read_text(encoding='utf-8')
+          old = 'maxBytes: 2 * 1024 * 1024'
+          new = 'maxBytes: 512 * 1024'
+          n_old, n_new = t.count(old), t.count(new)
+          if n_old == 2:
+              p.write_text(t.replace(old, new), encoding='utf-8')
+              print('patched: 2 occurrences')
+          elif n_old == 0 and n_new == 2:
+              print('already patched')
+          else:
+              print(f'UNEXPECTED old={n_old} new={n_new} - upstream changed code, manual review needed')
+              sys.exit(1)
+          EOF
+
+      - name: Remove secret-override step (idempotent)
+        run: |
+          python3 - <<'EOF'
+          import re, sys, pathlib
+          p = pathlib.Path('.github/workflows/build_publish.yml')
+          t = p.read_text(encoding='utf-8')
+          if 'JH_API_SECRET_CONFIG' in t:
+              lines = t.splitlines(True)
+              out, skip = [], False
+              for ln in lines:
+                  if re.match(r'\s*-\s*name:\s*Setup JHenTai API Secret', ln):
+                      skip = True
+                      continue
+                  if skip and re.match(r'\s*-\s*name:', ln):
+                      skip = False
+                  if not skip:
+                      out.append(ln)
+              p.write_text(''.join(out), encoding='utf-8')
+              print('secret-override step removed')
+          elif 'Setup JHenTai API Secret' in t:
+              print('AMBIGUOUS state, manual review needed')
+              sys.exit(1)
+          else:
+              print('secret-override step absent (ok)')
+          EOF
+
+      - name: Ensure workflow_dispatch trigger (idempotent)
+        run: |
+          python3 - <<'EOF'
+          import sys, pathlib
+          p = pathlib.Path('.github/workflows/build_publish.yml')
+          t = p.read_text(encoding='utf-8')
+          if 'workflow_dispatch' not in t:
+              marker = "    tags:\n      - v*\n"
+              add = "  workflow_dispatch:\n"
+              i = t.find(marker)
+              if i < 0:
+                  print('trigger block marker not found - upstream changed workflow, manual review')
+                  sys.exit(1)
+              t = t[: i + len(marker)] + add + t[i + len(marker):]
+              p.write_text(t, encoding='utf-8')
+              print('workflow_dispatch added')
+          else:
+              print('workflow_dispatch present (ok)')
+          EOF
+
+      - name: Commit and push if changed
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes - skip push"
+          else
+            git commit -m "sync upstream and re-apply local patches"
+            git push origin master
+            echo "PUSHED=1" >> $GITHUB_ENV
+          fi
+
+      - name: Trigger build workflow
+        if: env.PUSHED == '1'
+        run: gh workflow run build_publish.yml --ref master
+        env:
+          GH_TOKEN: ${{ github.token }}
