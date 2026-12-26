@@ -2,7 +2,7 @@ name: Sync Upstream & Patch
 
 on:
   schedule:
-    - cron: '0 2 * * *' # UTC 2:00 = Beijing 10:00 daily
+    - cron: '5,35 * * * *' # OBSERVATION MODE: every 30min (UTC) until first run verified, then revert to '0 2 * * *'
   workflow_dispatch:
 
 permissions:
