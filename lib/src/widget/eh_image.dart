@@ -42,6 +42,8 @@ class EHImage extends StatefulWidget {
   final List<BoxShadow>? shadows;
   final bool forceFadeIn;
   final int? maxBytes;
+  final int? cacheWidth;
+  final int? cacheHeight;
 
   final LoadingProgressWidgetBuilder? loadingProgressWidgetBuilder;
   final FailedWidgetBuilder? failedWidgetBuilder;
@@ -72,6 +74,8 @@ class EHImage extends StatefulWidget {
     this.shadows,
     this.forceFadeIn = false,
     this.maxBytes,
+    this.cacheWidth,
+    this.cacheHeight,
     this.disableAnimation = false,
     this.animateOnlyWhenVisible = false,
     this.loadingProgressWidgetBuilder,
@@ -97,6 +101,8 @@ class EHImage extends StatefulWidget {
     this.shadows,
     this.forceFadeIn = false,
     this.maxBytes,
+    this.cacheWidth,
+    this.cacheHeight,
     this.disableAnimation = false,
     this.animateOnlyWhenVisible = false,
     this.loadingProgressWidgetBuilder,
@@ -212,6 +218,8 @@ class _EHImageState extends State<EHImage> {
             ? _GateExtendedNetworkImageProvider(url, cache: true, printError: kDebugMode, gate: _gate)
             : ExtendedNetworkImageProvider(url, cache: true, printError: kDebugMode),
         maxBytes: widget.maxBytes,
+        cacheWidth: widget.cacheWidth,
+        cacheHeight: widget.cacheHeight,
       ),
       fit: widget.fit,
       height: widget.containerHeight,
@@ -280,7 +288,12 @@ class _EHImageState extends State<EHImage> {
     }
 
     return ExtendedImage(
-      image: ExtendedResizeImage.resizeIfNeeded(provider: provider, maxBytes: widget.maxBytes),
+      image: ExtendedResizeImage.resizeIfNeeded(
+        provider: provider,
+        maxBytes: widget.maxBytes,
+        cacheWidth: widget.cacheWidth,
+        cacheHeight: widget.cacheHeight,
+      ),
       fit: widget.fit,
       height: widget.containerHeight,
       width: widget.containerWidth,
