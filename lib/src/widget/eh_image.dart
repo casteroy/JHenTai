@@ -20,6 +20,7 @@ import 'dart:ui' as ui;
 
 import '../service/gallery_download/download_path_resolver.dart';
 import '../service/gallery_download/gallery_download_service.dart';
+import '../service/log.dart';
 
 typedef LoadingProgressWidgetBuilder = Widget Function(double);
 typedef FailedWidgetBuilder = Widget Function(ExtendedImageState state);
@@ -27,6 +28,35 @@ typedef DownloadingWidgetBuilder = Widget Function();
 typedef PausedWidgetBuilder = Widget Function();
 typedef LoadingWidgetBuilder = Widget Function();
 typedef CompletedWidgetBuilder = Widget? Function(ExtendedImageState state);
+
+/// Temporary diagnostic instrumentation for the VRAM investigation.
+/// Pure logging - zero behavior change. Remove after diagnosis.
+class _EHImageDiag {
+  static int builds = 0;
+  static int fileLoads = 0;
+  static int netLoads = 0;
+  static bool timerStarted = false;
+
+  static void ensureTimer() {
+    if (timerStarted) {
+      return;
+    }
+    timerStarted = true;
+    Timer.periodic(const Duration(seconds: 3), (_) {
+      final ImageCache cache = PaintingBinding.instance.imageCache;
+      log.debug(
+        'EHDIAG tick: builds=$builds fileLoads=$fileLoads netLoads=$netLoads '
+        'cacheCount=${cache.currentSize} cacheBytes=${cache.currentSizeBytes} '
+        'liveCount=${cache.liveImageCount} liveBytes=${cache.liveSizeBytes} '
+        'pendingBytes=${cache.pendingImagesSize} '
+        'maxCount=${cache.maximumSize} maxBytes=${cache.maximumSizeBytes}',
+      );
+      builds = 0;
+      fileLoads = 0;
+      netLoads = 0;
+    });
+  }
+}
 
 class EHImage extends StatefulWidget {
   final GalleryImage galleryImage;
@@ -179,6 +209,8 @@ class _EHImageState extends State<EHImage> {
 
   @override
   Widget build(BuildContext context) {
+    _EHImageDiag.builds++;
+    _EHImageDiag.ensureTimer();
     Widget child = advancedSetting.inNoImageMode.isTrue
         ? const SizedBox()
         : widget.galleryImage.path == null
@@ -210,6 +242,8 @@ class _EHImageState extends State<EHImage> {
 
   Widget buildNetworkImage(BuildContext context) {
     final String url = _replaceEXUrl(widget.galleryImage.url);
+    _EHImageDiag.netLoads++;
+    log.debug('EHDIAG net: $url cacheW=${widget.cacheWidth} cacheH=${widget.cacheHeight} maxBytes=${widget.maxBytes}');
     final bool useGate = widget.animateOnlyWhenVisible && !widget.disableAnimation;
 
     return ExtendedImage(
@@ -295,6 +329,9 @@ class _EHImageState extends State<EHImage> {
       provider = ExtendedFileImageProvider(file);
     }
 
+    _EHImageDiag.fileLoads++;
+    log.debug('EHDIAG file: ${widget.galleryImage.path} status=${widget.galleryImage.downloadStatus} cacheW=${widget.cacheWidth} provider=${provider.runtimeType}');
+
     return ExtendedImage(
       image: widget.cacheWidth != null
           ? provider
@@ -323,6 +360,10 @@ class _EHImageState extends State<EHImage> {
                 );
           case LoadState.completed:
             state.returnLoadStateChangedWidget = true;
+
+            final int? dw = state.extendedImageInfo?.image.width;
+            final int? dh = state.extendedImageInfo?.image.height;
+            log.debug('EHDIAG fileDone: ${widget.galleryImage.path} decoded=${dw}x$dh');
 
             Widget child = widget.completedWidgetBuilder?.call(state) ?? _buildExtendedRawImage(state);
 
@@ -512,6 +553,7 @@ class _ThumbExtendedFileImageProvider extends ExtendedFileImageProvider {
       targetHeight = (descriptor.height * cw / descriptor.width).round();
     }
 
+    log.debug('EHDIAG thumbCodec: ${file.path} src=${descriptor.width}x${descriptor.height} target=${targetWidth}x${targetHeight}');
     final ui.Codec codec = await descriptor.instantiateCodec(
       targetWidth: targetWidth,
       targetHeight: targetHeight,
