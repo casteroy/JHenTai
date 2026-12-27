@@ -256,7 +256,7 @@ class ArchiveListDownloadPage extends StatelessWidget with Scroll2TopPageMixin, 
         borderRadius: BorderRadius.circular(UIConfig.downloadPageCardBorderRadius),
         fit: BoxFit.fitWidth,
         maxBytes: 2 * 1024 * 1024,
-        cacheWidth: 400,
+        cacheWidth: 200,
         clearMemoryCacheWhenDispose: true,
       ),
     );

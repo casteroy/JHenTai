@@ -203,7 +203,7 @@ class DownloadSearchPage extends StatelessWidget {
             borderRadius: BorderRadius.circular(UIConfig.downloadPageCardBorderRadius),
             fit: BoxFit.fitWidth,
             maxBytes: 2 * 1024 * 1024,
-            cacheWidth: 400,
+            cacheWidth: 200,
             clearMemoryCacheWhenDispose: true,
           );
         },
@@ -421,7 +421,7 @@ class DownloadSearchPage extends StatelessWidget {
         borderRadius: BorderRadius.circular(UIConfig.downloadPageCardBorderRadius),
         fit: BoxFit.fitWidth,
         maxBytes: 2 * 1024 * 1024,
-        cacheWidth: 400,
+        cacheWidth: 200,
         clearMemoryCacheWhenDispose: true,
       ),
     );
